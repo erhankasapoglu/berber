@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Kayıt Ol</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <h2>✂️ Berber Sadakat - Kayıt</h2>
+
+  <input id="first" placeholder="Ad"><br><br>
+  <input id="last" placeholder="Soyad"><br><br>
+  <input id="phone" placeholder="Telefon (05xx...)"><br><br>
+  <input id="pass" type="password" placeholder="Şifre"><br><br>
+  <input id="pass2" type="password" placeholder="Şifre tekrar"><br><br>
+
+  <button onclick="register()">Kaydol</button>
+
+  <p id="msg" style="white-space: pre-line;"></p>
+
+<script>
+const client = supabase.createClient(
+  "https://zrdptydletyigddtojsg.supabase.co",
+  "sb_publishable_TQuBDBj7Ou8YJUdnCTOAvw_S40aoq_R"
+);
+
+function phoneToEmail(phone){
+  return phone.replace(/\s+/g,'') + "@berber.local";
+}
+
+async function register() {
+  const first = document.getElementById("first").value.trim();
+  const last  = document.getElementById("last").value.trim();
+  const phone = document.getElementById("phone").value.trim();
+  const pass  = document.getElementById("pass").value;
+  const pass2 = document.getElementById("pass2").value;
+  const msg   = document.getElementById("msg");
+  msg.innerText = "";
+
+  if (!first || !last || !phone || !pass || !pass2) {
+    msg.innerText = "❌ Tüm alanları doldur";
+    return;
+  }
+  if (pass !== pass2) {
+    msg.innerText = "❌ Şifreler uyuşmuyor";
+    return;
+  }
+  if (pass.length < 4) {
+    msg.innerText = "❌ Şifre en az 4 karakter olsun";
+    return;
+  }
+
+  const email = phoneToEmail(phone);
+
+  const { error: signUpErr } = await client.auth.signUp({ email, password: pass });
+
+  if (signUpErr) {
+    const m = (signUpErr.message || "").toLowerCase();
+    if (m.includes("already") || m.includes("registered")) {
+      msg.innerText = "⚠️ Zaten kayıtlısınız";
+    } else {
+      console.error(signUpErr);
+      msg.innerText = "❌ Hata: " + signUpErr.message;
+    }
+    return;
+  }
+
+  await client.auth.signInWithPassword({ email, password: pass });
+
+  const { data: { user } } = await client.auth.getUser();
+  if (!user) {
+    msg.innerText = "❌ Giriş yapılamadı";
+    return;
+  }
+
+  const { error: profErr } = await client.from("customers").insert([{
+    user_id: user.id,
+    first_name: first,
+    last_name: last,
+    phone: phone
+  }]);
+
+  if (profErr) {
+    console.error(profErr);
+    msg.innerText = "❌ Profil hatası: " + (profErr.message || "Bilinmeyen");
+    return;
+  }
+
+  msg.innerText = "✅ Kayıt başarılı";
+}
+</script>
+</body>
+</html>

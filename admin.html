@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Admin</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <h2>🛠️ Admin</h2>
+
+  <input id="adminpass" type="password" placeholder="Admin şifresi"><br><br>
+  <button onclick="loadAdmin()">Verileri Getir</button>
+
+  <h3>Müşteriler</h3>
+  <div id="customers"></div>
+
+  <h3>Son Ziyaretler (tarih/saat)</h3>
+  <div id="visits"></div>
+
+<script>
+const client = supabase.createClient(
+  "https://zrdptydletyigddtojsg.supabase.co",
+  "sb_publishable_TQuBDBj7Ou8YJUdnCTOAvw_S40aoq_R"
+);
+
+function esc(s){ return String(s ?? "").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;"); }
+
+async function loadAdmin() {
+  const pass = document.getElementById("adminpass").value;
+  const customersDiv = document.getElementById("customers");
+  const visitsDiv = document.getElementById("visits");
+  customersDiv.innerHTML = "";
+  visitsDiv.innerHTML = "";
+
+  const { data, error } = await client.rpc("admin_dump", { p_admin_pass: pass });
+
+  if (error) {
+    console.error(error);
+    customersDiv.innerText = "❌ Hata";
+    return;
+  }
+  if (data.status !== "OK") {
+    customersDiv.innerText = "❌ Admin şifresi yanlış";
+    return;
+  }
+
+  const customers = data.customers || [];
+  customersDiv.innerHTML = `
+    <table border="1" cellpadding="6" cellspacing="0">
+      <tr>
+        <th>Ad</th><th>Soyad</th><th>Telefon</th>
+        <th>Ziyaret Sayacı</th><th>Kazanılan İndirim</th><th>Son Ziyaret</th><th>Kayıt</th>
+      </tr>
+      ${customers.map(c => `
+        <tr>
+          <td>${esc(c.first_name)}</td>
+          <td>${esc(c.last_name)}</td>
+          <td>${esc(c.phone)}</td>
+          <td>${esc(c.visit_count)}</td>
+          <td>${esc(c.rewards_earned)}</td>
+          <td>${esc(c.last_visit_date)}</td>
+          <td>${esc(c.created_at)}</td>
+        </tr>
+      `).join("")}
+    </table>
+  `;
+
+  const visits = data.visits || [];
+  visitsDiv.innerHTML = `
+    <table border="1" cellpadding="6" cellspacing="0">
+      <tr><th>Tarih/Saat</th><th>Telefon</th><th>Ad</th><th>Soyad</th></tr>
+      ${visits.map(v => `
+        <tr>
+          <td>${esc(new Date(v.visited_at).toLocaleString("tr-TR"))}</td>
+          <td>${esc(v.phone)}</td>
+          <td>${esc(v.first_name)}</td>
+          <td>${esc(v.last_name)}</td>
+        </tr>
+      `).join("")}
+    </table>
+  `;
+}
+</script>
+</body>
+</html>

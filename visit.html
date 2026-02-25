@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ziyaret</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <h2>📍 Ziyaret Sayfası</h2>
+
+  <input id="phone" placeholder="Telefon"><br><br>
+  <input id="pass" type="password" placeholder="Şifre"><br><br>
+
+  <button onclick="visit()">Ziyaret Ettim</button>
+
+  <p id="msg" style="white-space: pre-line;"></p>
+
+<script>
+const client = supabase.createClient(
+  "https://zrdptydletyigddtojsg.supabase.co",
+  "sb_publishable_TQuBDBj7Ou8YJUdnCTOAvw_S40aoq_R"
+);
+
+function phoneToEmail(phone){
+  return phone.replace(/\s+/g,'') + "@berber.local";
+}
+
+async function visit() {
+  const phone = document.getElementById("phone").value.trim();
+  const pass  = document.getElementById("pass").value;
+  const msg   = document.getElementById("msg");
+  msg.innerText = "";
+
+  if (!phone || !pass) {
+    msg.innerText = "❌ Telefon ve şifre gir";
+    return;
+  }
+
+  const email = phoneToEmail(phone);
+  const { error: loginErr } = await client.auth.signInWithPassword({ email, password: pass });
+
+  if (loginErr) {
+    msg.innerText = "❌ Telefon/şifre yanlış";
+    return;
+  }
+
+  const { data, error } = await client.rpc("add_visit_self");
+
+  if (error) {
+    console.error(error);
+    msg.innerText = "❌ Hata: " + (error.message || "Bilinmeyen");
+    return;
+  }
+
+  if (data.status === "ALREADY_TODAY") {
+    msg.innerText = `⚠️ Bugün zaten kaydedildi.\nZiyaret sayısı: ${data.visit_count}`;
+    return;
+  }
+
+  if (data.status !== "OK") {
+    msg.innerText = "❌ Hata: " + data.status;
+    return;
+  }
+
+  msg.innerText = `✅ Ziyaretiniz kaydedildi.\nZiyaret sayısı: ${data.visit_count}`;
+  if (data.reward === true) msg.innerText += `\n🎉 %25 indirim kazandınız!`;
+}
+</script>
+</body>
+</html>
